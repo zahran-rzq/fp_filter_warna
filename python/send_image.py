@@ -9,13 +9,13 @@ Perlu:  pip install pyserial pillow
 Pemakaian:
     python send_image.py COM5 foto.jpg              (Windows)
     python send_image.py /dev/ttyUSB0 foto.jpg      (Linux)
-    python send_image.py COM5 ../data/input.hex --baud 115200
+    python send_image.py COM5 ../data/input.hex --baud 2000000
 
         Atau ESP32 berisi sketch jembatan (esp32_bridge): GPIO17 -> IO0,
         GPIO16 <- IO1, GND bersama.
         FPGA membalas 'O' 'K' checksum setelah gambar lengkap diterima.
 
-Baud harus sama dengan BAUD di top_fp.v (default 115200; CLKS_PER_BIT
+Baud harus sama dengan BAUD di top_fp.v (default 2000000; CLKS_PER_BIT
 dihitung otomatis dari clock).
 
 Skrip mencetak waktu transfer PC (untuk laporan nomor 3, dipisahkan
@@ -31,7 +31,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("port")
     ap.add_argument("image", help="file .jpg/.png atau .hex")
-    ap.add_argument("--baud", type=int, default=115200)
+    ap.add_argument("--baud", type=int, default=2_000_000)
     a = ap.parse_args()
 
     px = read_hex(a.image) if a.image.endswith(".hex") else load_image_4bit(a.image)

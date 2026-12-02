@@ -77,7 +77,7 @@ set_parameter -name USE_FILTER 1
 
 # Clock: 1 = pakai PLL (buat dulu IP 'pll_vga' lewat IP Catalog, lihat README)
 #        0 = tanpa PLL, 50 MHz + pix_tick
-set_parameter -name USE_PLL 1
+set_parameter -name USE_PLL 0
 
 project_close
 puts "Proyek $proj dibuat. Buka $proj.qpf lalu Compile."

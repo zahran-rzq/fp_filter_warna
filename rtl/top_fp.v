@@ -30,7 +30,7 @@
 module top_fp #(
     parameter USE_PLL      = 1,        // 1 = clock dari PLL 25,175 MHz (IP pll_vga)
                                        // 0 = clock 50 MHz + pix_tick (tanpa PLL)
-    parameter BAUD         = 115200,
+    parameter BAUD         = 2_000_000, // 50 MHz / 2 Mbaud = 25 clock per bit, tepat (USE_PLL = 0)
     parameter CLKS_PER_BIT = 0,        // 0 = hitung otomatis dari clock & BAUD
     parameter TIMEOUT      = 0,        // 0 = otomatis 1 ms (jeda = awal frame baru)
     parameter USE_FILTER   = 1,        // 0 = filter dibuang (untuk banding LE)
@@ -57,7 +57,7 @@ module top_fp #(
     //               Seluruh rangkaian berjalan di clock ini, pix_tick selalu 1.
     // USE_PLL = 0 : seluruh rangkaian di 50 MHz, pix_tick aktif tiap 2 clock (25 MHz).
     localparam CLK_HZ = USE_PLL ? 25_175_000 : 50_000_000;
-    localparam CPB    = (CLKS_PER_BIT != 0) ? CLKS_PER_BIT : CLK_HZ / BAUD; // 218 atau 434
+    localparam CPB    = (CLKS_PER_BIT != 0) ? CLKS_PER_BIT : CLK_HZ / BAUD; // 2 Mbaud: 25 (50 MHz)
     localparam TOUT   = (TIMEOUT != 0)      ? TIMEOUT      : CLK_HZ / 1000;
 
     wire clk;

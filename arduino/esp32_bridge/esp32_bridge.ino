@@ -4,6 +4,8 @@
 //        GPIO16 (RX2) <- Arduino IO1 DE10-Lite (UART_TXD)
 //        GND          -- GND DE10-Lite
 // Semua 3,3 V, aman untuk FPGA. Jangan sambungkan EN ke GND.
+// Catatan: FPGA kini 2 Mbaud (BAUD di top_fp.v). Ganti kedua 115200 di bawah
+// menjadi 2000000 bila chip USB ESP32 mendukung, atau kembalikan BAUD FPGA.
 void setup() {
   Serial.setRxBufferSize(4096);               // tampung data gambar dari PC
   Serial.begin(115200);                       // USB ke PC
