@@ -12,7 +12,12 @@
 //   Y dibulatkan ke BAWAH (bit pecahan dibuang). Model acuan Python
 //   harus memakai rumus yang sama persis.
 //
-// Default: target 1 = merah, target 2 = biru.
+// Ambang tidak lagi tetap: masuk lewat port 'thr' (48 bit) dari register
+// yang bisa diubah PC lewat paket filter UART (header 0xC0).
+//   thr = { T1_R, T1_G, T1_B, T2_R, T2_G, T2_B }, tiap 8 bit = {MIN[3:0], MAX[3:0]}
+// Nilai awal (reset) = merah/biru: 48'hAF0505_0505AF
+//   target 1 merah: R 10..15, G 0..5, B 0..5
+//   target 2 biru : R 0..5,   G 0..5, B 10..15
 //
 // Pipeline 2 tahap -> latensi 2 siklus 'ce', laju 1 piksel per siklus 'ce'.
 //   ce = 1 terus      : 1 piksel / clock (dipakai di testbench laju)
@@ -20,20 +25,12 @@
 // bypass = 1 -> piksel diteruskan tanpa diubah (menampilkan citra asli),
 //               latensi tetap sama.
 // ============================================================
-module color_filter #(
-    // ---- Target 1: merah ----
-    parameter [3:0] T1_MIN_R = 4'd10, T1_MAX_R = 4'd15,
-    parameter [3:0] T1_MIN_G = 4'd0,  T1_MAX_G = 4'd5,
-    parameter [3:0] T1_MIN_B = 4'd0,  T1_MAX_B = 4'd5,
-    // ---- Target 2: biru ----
-    parameter [3:0] T2_MIN_R = 4'd0,  T2_MAX_R = 4'd5,
-    parameter [3:0] T2_MIN_G = 4'd0,  T2_MAX_G = 4'd5,
-    parameter [3:0] T2_MIN_B = 4'd10, T2_MAX_B = 4'd15
-)(
+module color_filter (
     input  wire        clk,
     input  wire        rst_n,
     input  wire        ce,          // clock enable pipeline
     input  wire        bypass,      // 1 = tampilkan citra asli
+    input  wire [47:0] thr,         // ambang 2 target (lihat atas)
     input  wire        in_valid,
     input  wire [11:0] in_rgb,      // {R[3:0], G[3:0], B[3:0]}
     output reg         out_valid,
@@ -45,13 +42,13 @@ module color_filter #(
     wire [3:0] b = in_rgb[3:0];
 
     // ---------- Tahap 1: deteksi warna + hitung luminansi ----------
-    wire hit1 = (r >= T1_MIN_R) && (r <= T1_MAX_R) &&
-                (g >= T1_MIN_G) && (g <= T1_MAX_G) &&
-                (b >= T1_MIN_B) && (b <= T1_MAX_B);
+    // in_box: nilai v ada di dalam {min,max} (8 bit = min di 4 bit atas)
+    function in_box(input [3:0] v, input [7:0] mm);
+        in_box = (v >= mm[7:4]) && (v <= mm[3:0]);
+    endfunction
 
-    wire hit2 = (r >= T2_MIN_R) && (r <= T2_MAX_R) &&
-                (g >= T2_MIN_G) && (g <= T2_MAX_G) &&
-                (b >= T2_MIN_B) && (b <= T2_MAX_B);
+    wire hit1 = in_box(r, thr[47:40]) && in_box(g, thr[39:32]) && in_box(b, thr[31:24]);
+    wire hit2 = in_box(r, thr[23:16]) && in_box(g, thr[15:8])  && in_box(b, thr[7:0]);
 
     // maksimum 256*15 = 3840 -> cukup 12 bit
     wire [11:0] lum_sum = 12'd77 * r + 12'd150 * g + 12'd29 * b;

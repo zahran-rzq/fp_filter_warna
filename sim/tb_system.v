@@ -43,7 +43,7 @@ module tb_system;
     );
 
     // ---------------- penerima balasan FPGA (seperti PC) ----------------
-    // Harus menerima 'O' 'K' checksum, checksum = jumlah semua byte terkirim mod 256
+    // Tiap paket harus dibalas 'O' 'K' checksum, checksum = jumlah byte isi paket mod 256
     wire [7:0] reply;
     wire       reply_v;
     uart_rx #(.CLKS_PER_BIT(CPB)) u_pc_rx (
@@ -52,7 +52,7 @@ module tb_system;
     reg [7:0] csum_pc = 0;
     integer   n_reply = 0;
     always @(posedge clk) if (reply_v) begin
-        case (n_reply)
+        case (n_reply % 3)
             0: $display("Balasan FPGA byte 1: %s (harus O) %s", reply, reply == "O" ? "LULUS" : "GAGAL");
             1: $display("Balasan FPGA byte 2: %s (harus K) %s", reply, reply == "K" ? "LULUS" : "GAGAL");
             2: $display("Balasan FPGA checksum: FPGA=%02h PC=%02h %s", reply, csum_pc,
@@ -70,6 +70,22 @@ module tb_system;
                 rxd = b[j]; repeat (CPB) @(posedge clk);      // data, LSB dulu
             end
             rxd = 1'b1; repeat (CPB) @(posedge clk);          // stop bit
+        end
+    endtask
+
+    // paket ambang: header 0xC0 + 6 byte, lalu tunggu balasan selesai + jeda (> TIMEOUT)
+    task send_thr(input [47:0] t);
+        integer k, n0;
+        begin
+            n0 = n_reply; csum_pc = 0;
+            send_byte(8'hC0);
+            for (k = 5; k >= 0; k = k - 1) begin
+                send_byte(t[k*8 +: 8]);
+                csum_pc = csum_pc + t[k*8 +: 8];
+            end
+            wait (n_reply == n0 + 3);
+            repeat (3000) @(posedge clk);
+            $display("Ambang di FPGA = %h (dikirim %h) %s", dut.thr, t, dut.thr === t ? "LULUS" : "GAGAL");
         end
     endtask
 
@@ -91,7 +107,21 @@ module tb_system;
         KEY = 2'b11;
         repeat (10) @(posedge clk);
 
-        $display("Mengirim %0d piksel lewat UART ...", NPIX);
+        // ---- paket filter: ambang kustom, lalu kembali ke default (acuan = default) ----
+        $display("Paket filter 0xC0: ambang kustom hijau/putih ...");
+        send_thr(48'h05AF05_FFFFFF);
+        $display("Paket filter 0xC0: kembali ke merah/biru ...");
+        send_thr(48'hAF0505_0505AF);
+
+        // ---- header tak dikenal harus diabaikan (tanpa balasan, RAM tidak ditulis) ----
+        p = n_reply;
+        send_byte(8'h55); send_byte(8'h01); send_byte(8'h23);
+        repeat (3000) @(posedge clk);
+        $display("Header 0x55 diabaikan: %s", (n_reply == p && dut.u_loader.state == 0) ? "LULUS" : "GAGAL");
+
+        $display("Mengirim header 0xA0 + %0d piksel lewat UART ...", NPIX);
+        csum_pc = 0;
+        send_byte(8'hA0);
         for (p = 0; p < NPIX; p = p + 1) begin
             send_byte({4'b0000, img[p][11:8]});
             send_byte(img[p][7:0]);

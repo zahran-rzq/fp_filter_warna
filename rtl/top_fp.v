@@ -13,8 +13,10 @@
 //   LEDR2  : 1 = filter aktif
 //
 // UART RX: pin Arduino IO0 (RXD) <- TX adaptor USB-TTL 3,3 V. GND bersama!
-// UART TX: pin Arduino IO1 (TXD) -> RX adaptor. Setelah gambar lengkap,
+// UART TX: pin Arduino IO1 (TXD) -> RX adaptor. Setelah paket lengkap,
 //          FPGA membalas 3 byte: 'O' 'K' checksum.
+// Paket UART: jeda > 1 ms, lalu header 0xA0 (gambar) atau 0xC0 (ambang filter),
+//             lihat image_loader.v.
 //
 // Citra 160x120 RGB444 diperbesar 4x (tiap piksel citra = blok 4x4 di monitor).
 //
@@ -28,9 +30,9 @@
 // agar tetap sejajar dengan data piksel.
 // ============================================================
 module top_fp #(
-    parameter USE_PLL      = 1,        // 1 = clock dari PLL 25,175 MHz (IP pll_vga)
+    parameter USE_PLL      = 0,        // 1 = clock dari PLL 25,175 MHz (IP pll_vga)
                                        // 0 = clock 50 MHz + pix_tick (tanpa PLL)
-    parameter BAUD         = 2_000_000, // 50 MHz / 2 Mbaud = 25 clock per bit, tepat (USE_PLL = 0)
+    parameter BAUD         = 2_000_000, // 50 MHz / 2 Mbaud = 25 clock per bit, tepat (USE_PLL = 0); 3 Mbaud -> 16,67 -> +4,2% gagal
     parameter CLKS_PER_BIT = 0,        // 0 = hitung otomatis dari clock & BAUD
     parameter TIMEOUT      = 0,        // 0 = otomatis 1 ms (jeda = awal frame baru)
     parameter USE_FILTER   = 1,        // 0 = filter dibuang (untuk banding LE)
@@ -101,26 +103,22 @@ module top_fp #(
     wire [ADDR_W-1:0] wr_addr;
     wire [11:0]       wr_data;
     wire              frame_done;
+    wire [47:0]       thr;          // ambang filter (bisa diubah PC, paket 0xC0)
+    wire              pkt_done;     // paket gambar/filter lengkap
+    wire [7:0]        csum;         // checksum isi paket
 
     image_loader #(.IMG_W(IMG_W), .IMG_H(IMG_H), .ADDR_W(ADDR_W),
                    .TIMEOUT(TOUT)) u_loader (
         .clk(clk), .rst_n(rst_n),
         .rx_data(rx_data), .rx_valid(rx_valid),
         .wr_en(wr_en), .wr_addr(wr_addr), .wr_data(wr_data),
-        .frame_done(frame_done)
+        .frame_done(frame_done),
+        .thr(thr), .pkt_done(pkt_done), .csum(csum)
     );
 
     // ---------------- Balasan UART: "O" "K" checksum ----------------
-    // checksum = jumlah semua byte piksel yang ditulis ke RAM (mod 256),
-    // dihitung ulang dari nol setiap piksel alamat 0 ditulis (frame baru).
-    // PC menghitung hal yang sama -> jika cocok, semua data sampai utuh.
-    reg  [7:0] csum;
-    always @(posedge clk or negedge rst_n)
-        if (!rst_n)       csum <= 8'd0;
-        else if (wr_en)   csum <= (wr_addr == 0 ? 8'd0 : csum)
-                                  + {4'd0, wr_data[11:8]} + wr_data[7:0];
-
-    reg        done_d;     // untuk mendeteksi tepi naik frame_done
+    // Dikirim setiap paket (gambar atau filter) lengkap. PC menjumlahkan
+    // isi paket yang sama -> jika checksum cocok, semua byte sampai utuh.
     reg  [1:0] tx_idx;     // 0 = diam, 1..3 = byte ke-berapa yang dikirim
     reg        tx_start;
     reg  [7:0] tx_byte;
@@ -128,12 +126,11 @@ module top_fp #(
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            done_d <= 1'b0; tx_idx <= 2'd0; tx_start <= 1'b0; tx_byte <= 8'd0;
+            tx_idx <= 2'd0; tx_start <= 1'b0; tx_byte <= 8'd0;
         end else begin
-            done_d   <= frame_done;
             tx_start <= 1'b0;
-            if (frame_done & ~done_d)
-                tx_idx <= 2'd1;                      // gambar lengkap -> mulai balas
+            if (pkt_done)
+                tx_idx <= 2'd1;                      // paket lengkap -> mulai balas
             else if (tx_idx != 0 && !tx_busy && !tx_start) begin
                 tx_start <= 1'b1;
                 tx_byte  <= (tx_idx == 1) ? "O" : (tx_idx == 2) ? "K" : csum;
@@ -193,7 +190,7 @@ module top_fp #(
         if (USE_FILTER) begin : g_filter
             color_filter u_filter (
                 .clk(clk), .rst_n(rst_n), .ce(pix_tick),
-                .bypass(~filter_on),
+                .bypass(~filter_on), .thr(thr),
                 .in_valid(d1[0]), .in_rgb(ram_rgb),
                 .out_valid(flt_valid), .out_rgb(flt_rgb), .out_match(flt_match)
             );

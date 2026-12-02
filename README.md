@@ -15,7 +15,7 @@ monitor <-- pin VGA <-- register output <-- color_filter <--+   (vga_sync mengat
 | Folder/berkas | Isi |
 |---|---|
 | `rtl/uart_rx.v` | Penerima UART 8N1, cuplik di tengah bit |
-| `rtl/image_loader.v` | 2 byte → 1 piksel, tulis ke RAM. Jeda RX > 1 ms = frame baru |
+| `rtl/image_loader.v` | Baca paket (jeda > 1 ms + header): 0xA0 gambar → RAM, 0xC0 ambang filter |
 | `rtl/frame_buffer.v` | RAM dual-port 19.200 × 12 bit |
 | `rtl/color_filter.v` | **Inti tugas**: deteksi 2 warna + konversi abu-abu, pipeline 2 tahap |
 | `rtl/vga_sync.v` | Timing VGA 640×480 |

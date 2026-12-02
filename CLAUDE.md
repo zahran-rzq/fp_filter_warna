@@ -29,18 +29,24 @@ Final Project kelompok EE234553 Perancangan Komponen Terprogram (Gasal 2026/2027
 - Citra **160×120, RGB444** (4 bit/kanal, sesuai DAC VGA board), diperbesar 4× ke **640×480 @ 60 Hz**.
 - Target **merah**: R 10–15, G 0–5, B 0–5. **Biru**: R 0–5, G 0–5, B 10–15 (kotak ambang RGB).
 - Abu-abu: `Y = (77R + 150G + 29B) >> 8` (bulat ke bawah), keluaran (Y,Y,Y).
-- Ambang di `rtl/color_filter.v` **harus sama** dengan `TARGETS` di `python/fp_common.py`.
+- Ambang default (`THR_DEFAULT` di `rtl/image_loader.v`, 48'hAF0505_0505AF) **harus sama** dengan
+  `TARGETS` di `python/fp_common.py`. Ambang bisa diubah saat berjalan lewat paket filter (0xC0).
 - Filter pipeline 2 tahap, ditempatkan antara RAM dan VGA (diproses saat dibaca).
   SW0 = 1 filter aktif, 0 bypass (citra asli).
-- UART 8N1 115200, protokol 2 byte/piksel: `[0000 RRRR] [GGGG BBBB]`, alamat = y*160+x.
-  Jeda RX > 1 ms = awal frame baru. RX di **Arduino IO0 = PIN_AB5**.
+- UART 8N1 **2 Mbaud** (50 MHz / 25). RX di **Arduino IO0 = PIN_AB5**, TX di **IO1 = PIN_AB6**.
+  Paket: jeda RX > 1 ms, lalu header 1 byte:
+  - `0xA0` gambar: 19200 piksel × 2 byte `[0000 RRRR] [GGGG BBBB]`, alamat = y*160+x.
+  - `0xC0` filter: 6 byte `{MIN,MAX}` = T1_R T1_G T1_B T2_R T2_G T2_B.
+  - header lain diabaikan sampai jeda berikutnya.
+  FPGA membalas `'O' 'K' checksum` (jumlah byte isi mod 256) setiap paket lengkap.
 - RAM dual-port 19200×12 di M9K, isi awal `init_pattern.hex` (pola uji langsung tampil).
 - Clock: parameter `USE_PLL` di `top_fp.v`.
-  - `1` (default, pilihan pengguna): IP ALTPLL **`pll_vga`** (inclk0 50 MHz → c0 25,175 MHz, port `locked`),
+  - `1`: IP ALTPLL **`pll_vga`** (file `quartus/pll_vga.v`) (inclk0 50 MHz → c0 25,175 MHz, port `locked`),
     seluruh rangkaian satu domain clock, `pix_tick` = 1.
-  - `0`: 50 MHz + clock enable `pix_tick` (aktif tiap 2 clock).
+  - `0` (dipakai sekarang, demi 2 Mbaud tepat): 50 MHz + clock enable `pix_tick` (aktif tiap 2 clock).
   - Reset = `KEY[0] & pll_locked`. CLKS_PER_BIT/TIMEOUT dihitung otomatis dari clock.
-- LED: LEDR0 aktivitas RX, LEDR1 frame diterima, LEDR2 filter aktif.
+- MAX 10: RAM berisi awal butuh `INTERNAL_FLASH_UPDATE_MODE "SINGLE IMAGE WITH ERAM"`.
+- LED: LEDR0 berkedip saat RX aktif, LEDR1 frame diterima, LEDR2 filter aktif.
 
 ## Struktur
 ```

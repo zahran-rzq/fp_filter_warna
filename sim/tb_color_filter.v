@@ -17,11 +17,12 @@ module tb_color_filter;
 
     reg         rst_n = 0, ce = 1, bypass = 0, in_valid = 0;
     reg  [11:0] in_rgb = 0;
+    reg  [47:0] thr = 48'hAF0505_0505AF;   // ambang default merah/biru (= THR_DEFAULT)
     wire        out_valid, out_match;
     wire [11:0] out_rgb;
 
     color_filter dut (
-        .clk(clk), .rst_n(rst_n), .ce(ce), .bypass(bypass),
+        .clk(clk), .rst_n(rst_n), .ce(ce), .bypass(bypass), .thr(thr),
         .in_valid(in_valid), .in_rgb(in_rgb),
         .out_valid(out_valid), .out_rgb(out_rgb), .out_match(out_match)
     );
@@ -38,6 +39,16 @@ module tb_color_filter;
     always @(posedge clk) cyc <= cyc + 1;
 
     integer t_in, t_out, N, C, c0, kf, kc;
+
+    task cek_kustom(input [11:0] rgb, input harap_cocok, input [8*48:1] ket);
+        begin
+            @(negedge clk); in_valid = 1; in_rgb = rgb;
+            @(negedge clk); in_valid = 0;
+            @(posedge clk); @(posedge clk); #1;
+            $display(" %h -> %h  cocok=%0d  %s  %0s", rgb, out_rgb, out_match,
+                     (out_match === harap_cocok) ? "LULUS" : "GAGAL", ket);
+        end
+    endtask
 
     initial begin
         $dumpfile("tb_color_filter.vcd");
@@ -81,6 +92,18 @@ module tb_color_filter;
                 (out_rgb === vexp[i]) ? "LULUS" : "GAGAL", vtxt[i]);
         end
         $display("Hasil: %0d lulus, %0d gagal dari %0d kasus", pass, fail, nvec);
+
+        // ======== Bagian 1b: ambang kustom (paket 0xC0) ========
+        // T1 = hijau (R 0..5, G 10..15, B 0..5), T2 = putih saja (15,15,15)
+        thr = 48'h05AF05_FFFFFF;
+        $display("\n=== Ambang kustom: hijau + putih (SIMULASI) ===");
+        cek_kustom(12'h0F0, 1, "hijau murni -> dipertahankan");
+        cek_kustom(12'hF00, 0, "merah murni -> abu-abu (bukan target lagi)");
+        cek_kustom(12'hFFF, 1, "putih -> dipertahankan");
+        cek_kustom(12'hEEE, 0, "putih 14 -> abu-abu (di luar kotak T2)");
+        cek_kustom(12'h5A5, 1, "batas hijau R=5,G=10,B=5 -> dipertahankan");
+        cek_kustom(12'h695, 0, "R=6,G=9 -> abu-abu");
+        thr = 48'hAF0505_0505AF;
 
         // ======== Bagian 2: latensi ========
         $display("\n=== LATENSI (SIMULASI, ce=1, clock %0.0f MHz) ===", CLK_MHZ);

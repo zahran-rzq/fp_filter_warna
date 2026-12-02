@@ -22,9 +22,9 @@ TARGETS = {
 
 
 # ---------------------------------------------------------------- filter
-def match_target(r, g, b):
+def match_target(r, g, b, targets=None):
     """Kembalikan nama target yang cocok, atau None."""
-    for name, t in TARGETS.items():
+    for name, t in (targets or TARGETS).items():
         if (t["R"][0] <= r <= t["R"][1] and
                 t["G"][0] <= g <= t["G"][1] and
                 t["B"][0] <= b <= t["B"][1]):
@@ -37,15 +37,15 @@ def gray4(r, g, b):
     return (77 * r + 150 * g + 29 * b) >> 8
 
 
-def filter_pixel(r, g, b, bypass=False):
-    if bypass or match_target(r, g, b):
+def filter_pixel(r, g, b, bypass=False, targets=None):
+    if bypass or match_target(r, g, b, targets):
         return (r, g, b)
     y = gray4(r, g, b)
     return (y, y, y)
 
 
-def filter_image(pixels, bypass=False):
-    return [filter_pixel(*p, bypass=bypass) for p in pixels]
+def filter_image(pixels, bypass=False, targets=None):
+    return [filter_pixel(*p, bypass=bypass, targets=targets) for p in pixels]
 
 
 # ---------------------------------------------------------------- citra
@@ -105,3 +105,47 @@ def to_uart_bytes(pixels):
         out.append(r & 0x0F)
         out.append(((g & 0x0F) << 4) | (b & 0x0F))
     return bytes(out)
+
+
+# ---------------------------------------------------------------- paket UART
+# Tiap paket: jeda > 1 ms, header 1 byte, lalu isi. FPGA membalas
+# "OK" + checksum (jumlah byte isi mod 256) setelah paket lengkap.
+HDR_IMG = 0xA0      # isi: 19200 piksel x 2 byte (to_uart_bytes)
+HDR_THR = 0xC0      # isi: 6 byte ambang (thr_bytes)
+
+
+def thr_bytes(targets=None):
+    """2 target -> 6 byte {MIN,MAX} urut T1_R T1_G T1_B T2_R T2_G T2_B (sama dgn color_filter.v)."""
+    t = list((targets or TARGETS).values())
+    assert len(t) == 2, "FPGA punya tepat 2 target"
+    return bytes((x[c][0] << 4) | x[c][1] for x in t for c in "RGB")
+
+
+def open_port(port, baud):
+    """Buka port tanpa memicu auto-reset (DTR/RTS mati, penting untuk jembatan ESP32)."""
+    import serial
+    ser = serial.Serial(baudrate=baud, bytesize=8, parity="N", stopbits=1, timeout=2.0)
+    ser.port = port
+    ser.dtr = False
+    ser.rts = False
+    ser.open()
+    return ser
+
+
+def send_packet(ser, header, payload):
+    """Kirim satu paket lalu tunggu balasan. Kembalikan (berhasil, pesan, detik_transfer)."""
+    import time
+    time.sleep(0.01)              # jeda > 1 ms -> FPGA menunggu header baru
+    ser.reset_input_buffer()      # buang sisa data lama (mis. pesan boot ESP32)
+    t0 = time.perf_counter()
+    ser.write(bytes([header]) + payload)
+    ser.flush()
+    dt = time.perf_counter() - t0
+    reply = ser.read(3)
+    csum = sum(payload) & 0xFF
+    if len(reply) == 3 and reply[:2] == b"OK":
+        if reply[2] == csum:
+            return True, f"OK, checksum 0x{csum:02X} COCOK, data utuh", dt
+        return False, f"OK tapi checksum FPGA=0x{reply[2]:02X} PC=0x{csum:02X}: ada byte rusak", dt
+    return False, (f"Tidak ada balasan 'OK' (diterima: {reply!r}). "
+                   "Cek kabel IO1 -> RX adaptor dan baud."), dt
