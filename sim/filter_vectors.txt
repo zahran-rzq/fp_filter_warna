@@ -1,0 +1,23 @@
+F00 F00 merah murni
+D32 D32 merah tipikal
+00F 00F biru murni
+34C 34C biru tipikal
+0F0 888 hijau (bukan target)
+FF0 DDD kuning (bukan target)
+FFF FFF putih (bukan target)
+000 000 hitam (bukan target)
+888 888 abu-abu (bukan target)
+F82 999 oranye (bukan target)
+92C 555 ungu (bukan target)
+A55 A55 merah: tepat di batas R=10,G=5,B=5
+955 666 merah: R=9 (1 di bawah batas)
+A65 777 merah: G=6 (1 di atas batas)
+A56 666 merah: B=6 (1 di atas batas)
+F55 F55 merah: R maksimum, G,B di batas
+55A 55A biru: tepat di batas B=10,R=5,G=5
+559 555 biru: B=9 (1 di bawah batas)
+65A 555 biru: R=6 (1 di atas batas)
+56A 666 biru: G=6 (1 di atas batas)
+3C4 888 hijau, contoh hitungan laporan
+111 111 pembulatan: 256>>8 = 1
+FFE EEE pembulatan: 3811>>8 = 14

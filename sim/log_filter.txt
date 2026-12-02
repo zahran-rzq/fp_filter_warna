@@ -1,0 +1,39 @@
+VCD info: dumpfile tb_color_filter.vcd opened for output.
+
+=== PENGUJIAN 1: warna dan batas keputusan (SIMULASI) ===
+ No | Masukan R G B | Diharapkan | Aktual  | Status | Keterangan
+  1 | 15  0  0      | 15  0  0   | 15  0  0 | LULUS  | merah murni
+  2 | 13  3  2      | 13  3  2   | 13  3  2 | LULUS  | merah tipikal
+  3 |  0  0 15      |  0  0 15   |  0  0 15 | LULUS  | biru murni
+  4 |  3  4 12      |  3  4 12   |  3  4 12 | LULUS  | biru tipikal
+  5 |  0 15  0      |  8  8  8   |  8  8  8 | LULUS  | hijau (bukan target)
+  6 | 15 15  0      | 13 13 13   | 13 13 13 | LULUS  | kuning (bukan target)
+  7 | 15 15 15      | 15 15 15   | 15 15 15 | LULUS  | putih (bukan target)
+  8 |  0  0  0      |  0  0  0   |  0  0  0 | LULUS  | hitam (bukan target)
+  9 |  8  8  8      |  8  8  8   |  8  8  8 | LULUS  | abu-abu (bukan target)
+ 10 | 15  8  2      |  9  9  9   |  9  9  9 | LULUS  | oranye (bukan target)
+ 11 |  9  2 12      |  5  5  5   |  5  5  5 | LULUS  | ungu (bukan target)
+ 12 | 10  5  5      | 10  5  5   | 10  5  5 | LULUS  | merah: tepat di batas R=10,G=5,B=5
+ 13 |  9  5  5      |  6  6  6   |  6  6  6 | LULUS  | merah: R=9 (1 di bawah batas)
+ 14 | 10  6  5      |  7  7  7   |  7  7  7 | LULUS  | merah: G=6 (1 di atas batas)
+ 15 | 10  5  6      |  6  6  6   |  6  6  6 | LULUS  | merah: B=6 (1 di atas batas)
+ 16 | 15  5  5      | 15  5  5   | 15  5  5 | LULUS  | merah: R maksimum, G,B di batas
+ 17 |  5  5 10      |  5  5 10   |  5  5 10 | LULUS  | biru: tepat di batas B=10,R=5,G=5
+ 18 |  5  5  9      |  5  5  5   |  5  5  5 | LULUS  | biru: B=9 (1 di bawah batas)
+ 19 |  6  5 10      |  5  5  5   |  5  5  5 | LULUS  | biru: R=6 (1 di atas batas)
+ 20 |  5  6 10      |  6  6  6   |  6  6  6 | LULUS  | biru: G=6 (1 di atas batas)
+ 21 |  3 12  4      |  8  8  8   |  8  8  8 | LULUS  | hijau, contoh hitungan laporan
+ 22 |  1  1  1      |  1  1  1   |  1  1  1 | LULUS  | pembulatan: 256>>8 = 1
+ 23 | 15 15 14      | 14 14 14   | 14 14 14 | LULUS  | pembulatan: 3811>>8 = 14
+Hasil: 23 lulus, 0 gagal dari 23 kasus
+
+=== LATENSI (SIMULASI, ce=1, clock 50 MHz) ===
+Piksel masuk di siklus 77, keluaran valid di siklus 79
+Latensi = 2 siklus = 40.0 ns
+
+=== LAJU PEMROSESAN (SIMULASI) ===
+ce=1      : N=1000 piksel valid dalam C=1000 siklus -> laju = 50.0 Mpiksel/s
+ce=pix_tick: N=500 piksel valid dalam C=1000 siklus -> laju = 25.0 Mpiksel/s
+Kebutuhan tampilan: 800x525 piksel x 59,5 Hz = 25,0 Mpiksel/s (pixel clock 25 MHz)
+
+tb_color_filter.v:142: $finish called at 73740000 (1ps)

@@ -1,0 +1,8 @@
+Mode               : filter aktif
+Acuan              : ref_output.hex
+Piksel berbeda     : 0 dari 19200 (0.000%)
+Blok 4x4 tidak seragam: 0 sub-piksel
+Mode               : bypass (citra asli)
+Acuan              : input.hex
+Piksel berbeda     : 0 dari 19200 (0.000%)
+Blok 4x4 tidak seragam: 0 sub-piksel

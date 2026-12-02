@@ -1,0 +1,23 @@
+# Quartus generated directories and lock files
+quartus/db/
+quartus/incremental_db/
+quartus/output_files/
+quartus/simulation/
+quartus/greybox_tmp/
+quartus/hc_output/
+quartus/pll_sim/
+*.flock
+*.rpt
+*.summary
+*.smsg
+*.pin
+*.sof
+*.pof
+*.jdi
+*.sld
+*.qws
+*.bak
+
+# Python cache
+__pycache__/
+*.pyc
