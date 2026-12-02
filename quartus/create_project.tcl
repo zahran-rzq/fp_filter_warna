@@ -17,9 +17,10 @@ set_global_assignment -name DEVICE 10M50DAF484C7G
 set_global_assignment -name TOP_LEVEL_ENTITY top_fp
 
 # ---- Berkas sumber ----
-foreach f {uart_rx image_loader frame_buffer color_filter vga_sync pll_vga top_fp} {
+foreach f {uart_rx uart_tx image_loader frame_buffer color_filter vga_sync top_fp} {
     set_global_assignment -name VERILOG_FILE ../rtl/$f.v
 }
+set_global_assignment -name VERILOG_FILE pll_vga.v   ;# PLL hanya untuk Quartus (simulasi pakai sim/pll_vga_stub.v)
 set_global_assignment -name SDC_FILE fp_filter_warna.sdc
 
 # Pola tes sebagai isi awal RAM (langsung tampil setelah FPGA diprogram)
@@ -45,6 +46,8 @@ for {set i 0} {$i < 10} {incr i} {
 # ---- Pin: UART RX = Arduino IO0 (RXD) ----
 set_location_assignment PIN_AB5 -to UART_RXD
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to UART_RXD
+# ---- Pin: UART TX = Arduino IO1 (TXD), balasan "OK" + checksum ----
+set_location_assignment PIN_AB6 -to UART_TXD
 
 # ---- Pin: VGA ----
 set_location_assignment PIN_AA1 -to VGA_R[0]
@@ -64,7 +67,7 @@ set_location_assignment PIN_N1  -to VGA_VS
 
 # ---- I/O standard ----
 set_instance_assignment -name IO_STANDARD "3.3 V SCHMITT TRIGGER" -to KEY[*]
-foreach p {MAX10_CLK1_50 SW[*] LEDR[*] UART_RXD VGA_R[*] VGA_G[*] VGA_B[*] VGA_HS VGA_VS} {
+foreach p {MAX10_CLK1_50 SW[*] LEDR[*] UART_RXD UART_TXD VGA_R[*] VGA_G[*] VGA_B[*] VGA_HS VGA_VS} {
     set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to $p
 }
 

@@ -8,11 +8,13 @@
 // Kendali:
 //   KEY0   : reset (isi RAM tidak terhapus)
 //   SW0    : 1 = filter aktif, 0 = citra asli (bypass)
-//   LEDR0  : kedip saat ada byte UART masuk
+//   LEDR0  : berkedip (~5 Hz) selama byte UART masuk, padam saat diam
 //   LEDR1  : 1 = satu gambar penuh sudah diterima
 //   LEDR2  : 1 = filter aktif
 //
 // UART RX: pin Arduino IO0 (RXD) <- TX adaptor USB-TTL 3,3 V. GND bersama!
+// UART TX: pin Arduino IO1 (TXD) -> RX adaptor. Setelah gambar lengkap,
+//          FPGA membalas 3 byte: 'O' 'K' checksum.
 //
 // Citra 160x120 RGB444 diperbesar 4x (tiap piksel citra = blok 4x4 di monitor).
 //
@@ -38,6 +40,7 @@ module top_fp #(
     input  wire [1:0] KEY,
     input  wire [9:0] SW,
     input  wire       UART_RXD,
+    output wire       UART_TXD,        // balasan ke PC: "OK" + checksum
     output wire [9:0] LEDR,
     output reg  [3:0] VGA_R,
     output reg  [3:0] VGA_G,
@@ -105,6 +108,43 @@ module top_fp #(
         .rx_data(rx_data), .rx_valid(rx_valid),
         .wr_en(wr_en), .wr_addr(wr_addr), .wr_data(wr_data),
         .frame_done(frame_done)
+    );
+
+    // ---------------- Balasan UART: "O" "K" checksum ----------------
+    // checksum = jumlah semua byte piksel yang ditulis ke RAM (mod 256),
+    // dihitung ulang dari nol setiap piksel alamat 0 ditulis (frame baru).
+    // PC menghitung hal yang sama -> jika cocok, semua data sampai utuh.
+    reg  [7:0] csum;
+    always @(posedge clk or negedge rst_n)
+        if (!rst_n)       csum <= 8'd0;
+        else if (wr_en)   csum <= (wr_addr == 0 ? 8'd0 : csum)
+                                  + {4'd0, wr_data[11:8]} + wr_data[7:0];
+
+    reg        done_d;     // untuk mendeteksi tepi naik frame_done
+    reg  [1:0] tx_idx;     // 0 = diam, 1..3 = byte ke-berapa yang dikirim
+    reg        tx_start;
+    reg  [7:0] tx_byte;
+    wire       tx_busy;
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            done_d <= 1'b0; tx_idx <= 2'd0; tx_start <= 1'b0; tx_byte <= 8'd0;
+        end else begin
+            done_d   <= frame_done;
+            tx_start <= 1'b0;
+            if (frame_done & ~done_d)
+                tx_idx <= 2'd1;                      // gambar lengkap -> mulai balas
+            else if (tx_idx != 0 && !tx_busy && !tx_start) begin
+                tx_start <= 1'b1;
+                tx_byte  <= (tx_idx == 1) ? "O" : (tx_idx == 2) ? "K" : csum;
+                tx_idx   <= (tx_idx == 3) ? 2'd0 : tx_idx + 1'b1;
+            end
+        end
+    end
+
+    uart_tx #(.CLKS_PER_BIT(CPB)) u_tx (
+        .clk(clk), .rst_n(rst_n), .start(tx_start), .data(tx_byte),
+        .tx(UART_TXD), .busy(tx_busy)
     );
 
     // ---------------- Timing VGA ----------------
@@ -187,7 +227,14 @@ module top_fp #(
         else if (rx_valid)     rx_led_cnt <= {22{1'b1}};
         else if (rx_led_cnt)   rx_led_cnt <= rx_led_cnt - 1'b1;
 
-    assign LEDR[0]   = |rx_led_cnt;
+    // byte datang tiap ~87 us, jadi pulsa per byte menyatu jadi nyala terus;
+    // rx_cnt[10] berganti tiap 1024 byte (~89 ms @115200) -> kedip ~5-6 Hz saat menerima
+    reg [10:0] rx_cnt;
+    always @(posedge clk or negedge rst_n)
+        if (!rst_n)        rx_cnt <= 0;
+        else if (rx_valid) rx_cnt <= rx_cnt + 1'b1;
+
+    assign LEDR[0]   = (|rx_led_cnt) & ~rx_cnt[10];  // langsung nyala di byte pertama
     assign LEDR[1]   = frame_done;
     assign LEDR[2]   = filter_on;
     assign LEDR[9:3] = 7'd0;

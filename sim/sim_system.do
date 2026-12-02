@@ -15,7 +15,7 @@ vmap work work
 set defs ""
 if {$argc >= 1 && $1 == "bypass"} { set defs "+define+BYPASS" }
 
-vlog ../rtl/uart_rx.v ../rtl/image_loader.v ../rtl/frame_buffer.v \
+vlog ../rtl/uart_rx.v ../rtl/uart_tx.v ../rtl/image_loader.v ../rtl/frame_buffer.v \
      ../rtl/color_filter.v ../rtl/vga_sync.v ../rtl/top_fp.v
 eval vlog $defs tb_system.v
 

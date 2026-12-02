@@ -8,4 +8,4 @@ derive_clock_uncertainty
 
 # Input/output asinkron atau lambat (tombol, switch, UART, LED, VGA)
 set_false_path -from [get_ports {KEY[*] SW[*] UART_RXD}]
-set_false_path -to   [get_ports {LEDR[*] VGA_R[*] VGA_G[*] VGA_B[*] VGA_HS VGA_VS}]
+set_false_path -to   [get_ports {LEDR[*] UART_TXD VGA_R[*] VGA_G[*] VGA_B[*] VGA_HS VGA_VS}]

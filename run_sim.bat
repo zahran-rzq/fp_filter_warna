@@ -17,10 +17,10 @@ type log_filter.txt
 
 echo.
 echo ===== Sistem lengkap, filter aktif (+/- 30 detik) =====
-iverilog -g2012 -o tb_sys tb_system.v ..\rtl\uart_rx.v ..\rtl\image_loader.v ..\rtl\frame_buffer.v ..\rtl\color_filter.v ..\rtl\vga_sync.v ..\rtl\top_fp.v || goto :err
+iverilog -g2012 -o tb_sys tb_system.v ..\rtl\uart_rx.v ..\rtl\uart_tx.v ..\rtl\image_loader.v ..\rtl\frame_buffer.v ..\rtl\color_filter.v ..\rtl\vga_sync.v ..\rtl\top_fp.v || goto :err
 vvp -n tb_sys
 echo ===== Sistem lengkap, bypass =====
-iverilog -g2012 -DBYPASS -o tb_sys_bp tb_system.v ..\rtl\uart_rx.v ..\rtl\image_loader.v ..\rtl\frame_buffer.v ..\rtl\color_filter.v ..\rtl\vga_sync.v ..\rtl\top_fp.v || goto :err
+iverilog -g2012 -DBYPASS -o tb_sys_bp tb_system.v ..\rtl\uart_rx.v ..\rtl\uart_tx.v ..\rtl\image_loader.v ..\rtl\frame_buffer.v ..\rtl\color_filter.v ..\rtl\vga_sync.v ..\rtl\top_fp.v || goto :err
 vvp -n tb_sys_bp
 
 cd ..\python

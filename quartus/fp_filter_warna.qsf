@@ -44,11 +44,12 @@ set_global_assignment -name ORIGINAL_QUARTUS_VERSION 25.1STD.0
 set_global_assignment -name PROJECT_CREATION_TIME_DATE "11:19:23  DECEMBER 02, 2026"
 set_global_assignment -name LAST_QUARTUS_VERSION "25.1std.0 Lite Edition"
 set_global_assignment -name VERILOG_FILE ../rtl/uart_rx.v
+set_global_assignment -name VERILOG_FILE ../rtl/uart_tx.v
 set_global_assignment -name VERILOG_FILE ../rtl/image_loader.v
 set_global_assignment -name VERILOG_FILE ../rtl/frame_buffer.v
 set_global_assignment -name VERILOG_FILE ../rtl/color_filter.v
 set_global_assignment -name VERILOG_FILE ../rtl/vga_sync.v
-set_global_assignment -name VERILOG_FILE ../rtl/pll_vga.v
+set_global_assignment -name VERILOG_FILE pll_vga.v
 set_global_assignment -name VERILOG_FILE ../rtl/top_fp.v
 set_global_assignment -name SDC_FILE fp_filter_warna.sdc
 set_location_assignment PIN_P11 -to MAX10_CLK1_50
@@ -76,6 +77,8 @@ set_location_assignment PIN_A11 -to LEDR[8]
 set_location_assignment PIN_B11 -to LEDR[9]
 set_location_assignment PIN_AB5 -to UART_RXD
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to UART_RXD
+set_location_assignment PIN_AB6 -to UART_TXD
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to UART_TXD
 set_location_assignment PIN_AA1 -to VGA_R[0]
 set_location_assignment PIN_V1 -to VGA_R[1]
 set_location_assignment PIN_Y2 -to VGA_R[2]

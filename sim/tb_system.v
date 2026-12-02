@@ -35,11 +35,31 @@ module tb_system;
     wire [9:0] LEDR;
     wire [3:0] R, G, B;
     wire       HS, VS;
+    wire       txd;
 
     top_fp #(.USE_PLL(`PLL_MODE), .CLKS_PER_BIT(CPB), .TIMEOUT(2000), .INIT_FILE("")) dut (
-        .MAX10_CLK1_50(clk), .KEY(KEY), .SW(SW), .UART_RXD(rxd),
+        .MAX10_CLK1_50(clk), .KEY(KEY), .SW(SW), .UART_RXD(rxd), .UART_TXD(txd),
         .LEDR(LEDR), .VGA_R(R), .VGA_G(G), .VGA_B(B), .VGA_HS(HS), .VGA_VS(VS)
     );
+
+    // ---------------- penerima balasan FPGA (seperti PC) ----------------
+    // Harus menerima 'O' 'K' checksum, checksum = jumlah semua byte terkirim mod 256
+    wire [7:0] reply;
+    wire       reply_v;
+    uart_rx #(.CLKS_PER_BIT(CPB)) u_pc_rx (
+        .clk(clk), .rst_n(KEY[0]), .rx(txd), .data(reply), .valid(reply_v)
+    );
+    reg [7:0] csum_pc = 0;
+    integer   n_reply = 0;
+    always @(posedge clk) if (reply_v) begin
+        case (n_reply)
+            0: $display("Balasan FPGA byte 1: %s (harus O) %s", reply, reply == "O" ? "LULUS" : "GAGAL");
+            1: $display("Balasan FPGA byte 2: %s (harus K) %s", reply, reply == "K" ? "LULUS" : "GAGAL");
+            2: $display("Balasan FPGA checksum: FPGA=%02h PC=%02h %s", reply, csum_pc,
+                        reply == csum_pc ? "LULUS" : "GAGAL");
+        endcase
+        n_reply = n_reply + 1;
+    end
 
     // ---------------- pengirim UART (seperti PC) ----------------
     task send_byte(input [7:0] b);
@@ -75,6 +95,7 @@ module tb_system;
         for (p = 0; p < NPIX; p = p + 1) begin
             send_byte({4'b0000, img[p][11:8]});
             send_byte(img[p][7:0]);
+            csum_pc = csum_pc + img[p][11:8] + img[p][7:0];
             if (p % 4800 == 4799) $display("  %0d%%", (p + 1) * 100 / NPIX);
         end
         wait (LEDR[1] == 1'b1);
